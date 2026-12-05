@@ -202,7 +202,33 @@ hr{border:0; border-top:1px solid var(--line); margin:2.5rem 0}
 <p>Four ideas recur in every section below. If they are solid, the rest is mostly API memorisation.</p>
 
 <h3>0.1 &nbsp;A process is more than its code</h3>
-<p>At any instant a running process owns: a virtual address space, one or more threads of execution, a table of open file descriptors, a set of signal dispositions and a signal mask, and assorted credentials. IPC touches all of these — sockets and queues are file descriptors, shared memory is address space, signals are dispositions.</p>
+<p>At any instant a running process owns a virtual address space, one or more threads, a table of open file descriptors, a set of signal dispositions, a signal mask and a set of credentials — and it sits at a position in several namespaces. IPC touches every one of these: sockets and (on Linux) queues are descriptors; shared memory is address space; signals are dispositions, masks and pending sets; and credentials plus namespaces decide which objects the process may see and use at all.</p>
+
+<p>Three parts of that list are easy to collapse together, so keep them apart:</p>
+
+<div class="tw">
+<table>
+<thead><tr><th>Per-process</th><th>Per-thread</th><th>System-wide</th></tr></thead>
+<tbody>
+<tr><td>address space, fd table, signal dispositions, cwd and root, umask</td><td>registers and stack, signal mask, pending signals, credential pointer, CPU affinity</td><td>descriptions (<code>struct file</code>), inodes, page cache, socket buffers</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Dispositions are per-process; the mask is per-thread.</strong> All threads of a process share one set of handlers, but each carries its own blocked set and pending list. That is why a thread can block <code>SIGUSR1</code> while its sibling receives it, and how the kernel picks a recipient for a process-directed signal: any thread that has not blocked it.</p>
+
+<p><strong>The fd table is per-process, but the descriptions behind it are not.</strong> Threads share one table, so <code>close()</code> in one thread affects all of them. The <em>descriptions</em> those slots point at are shared far more widely — across <code>fork()</code>, <code>dup()</code> and <code>SCM_RIGHTS</code> — and that is what decides whether a close is local bookkeeping or the last rites for a pipe.</p>
+
+<p><strong>Credentials are per-thread in the kernel, though normally shared.</strong> Each task holds a <code>struct cred</code>: real, effective and saved uids and gids, filesystem ids, supplementary groups, capabilities and an LSM label. Every thread usually points at the same one; <code>setuid()</code> in a threaded program is the case where they diverge, which is exactly why POSIX tells you not to. These are what IPC access checks consult: the mode on a socket file or queue, the permission check inside <code>kill()</code>, <code>SO_PEERCRED</code> and <code>SCM_CREDENTIALS</code>, and the ownership of objects under <code>/dev/shm</code>.</p>
+
+<div class="box">
+  <span class="lbl">Two corrections to the common one-liner</span>
+  <p>"Queues are descriptors" is a Linux fact, not a POSIX one: glibc's <code>mqd_t</code> really is an fd, but other systems use different handles, and System V queues are integer ids with no descriptor at all. And "shared memory is address space" sells the idea short — every <code>read()</code> writes into your address space via the kernel's copy. The special part of shared memory is that a VMA points at another object's pages instead of anonymous ones, which is why the mapping outlives <code>close()</code>.</p>
+</div>
+
+<p><strong>Then there are namespaces, which a list like this usually misses.</strong> The <b>IPC namespace</b> decides which System V objects and POSIX queues exist for you — two containers can each have <code>/myqueue</code> and never meet. The <b>mount namespace</b> decides which <code>/dev/shm</code> and <code>/dev/mqueue</code> you see at all. <b>rlimits</b> bound the machinery (<code>RLIMIT_NOFILE</code> caps descriptors, <code>RLIMIT_MSGQUEUE</code> caps queue memory, <code>RLIMIT_MEMLOCK</code> interacts with locks in shared memory), and <b>seccomp</b> or an LSM can veto the syscall or the access regardless of file modes.</p>
+
+<p>One sentence worth memorising: <em>a channel is not a process's private possession; it is a kernel object, a set of open descriptions, and a set of permissions — and each of those lives at a different scope.</em></p>
 
 <h3>0.2 &nbsp;Virtual memory, pages, and why <code>mmap</code> is magic</h3>
 <p>Each process sees a private, contiguous-looking address space. The kernel and the CPU's memory-management unit translate those virtual addresses into physical frames using <strong>page tables</strong>, in units called pages (4&nbsp;KiB typically). Two processes normally get different physical pages even at the same virtual address.</p>
