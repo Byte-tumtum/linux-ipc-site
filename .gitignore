@@ -1,0 +1,12 @@
+# build artefacts from examples/
+uds_server
+uds_client
+mq_recv
+mq_send
+shm_write
+shm_read
+sig_catch
+tcp_server
+tcp_client
+*.o
+*.out

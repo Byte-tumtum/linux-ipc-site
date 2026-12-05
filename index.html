@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux IPC — a study companion</title>
+<meta name="description" content="A self-contained explanation of Linux inter-process communication: Unix domain sockets, message queues, shared memory, signals, pipes and TCP/IP sockets, with C examples.">
+<style>
+:root{
+  --bg:#0f1216; --panel:#151b22; --panel2:#1b2430; --text:#d8dfe8; --muted:#8e9aa8;
+  --line:#26303d; --accent:#7cb4ff; --accent2:#6ee7b7; --warn:#ffbe76; --bad:#ff8f8f;
+  --code:#0b0f14; --inline:#1d2632; --shadow:0 8px 30px rgba(0,0,0,.35);
+}
+html[data-theme="light"]{
+  --bg:#fbfaf6; --panel:#ffffff; --panel2:#f1efe8; --text:#1f2429; --muted:#5f6b76;
+  --line:#e0ddd3; --accent:#1f6feb; --accent2:#0a7d5a; --warn:#9a5b00; --bad:#b3261e;
+  --code:#f4f2ec; --inline:#eeece4; --shadow:0 8px 30px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth; scroll-padding-top:1.5rem}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font:17px/1.65 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  -webkit-font-smoothing:antialiased;
+}
+#progress{position:fixed; top:0; left:0; height:3px; width:0; background:linear-gradient(90deg,var(--accent),var(--accent2)); z-index:100; transition:width .1s linear}
+.layout{display:flex; align-items:flex-start}
+/* ---------- sidebar ---------- */
+#nav{
+  position:sticky; top:0; height:100vh; width:290px; flex:0 0 290px; overflow-y:auto;
+  background:var(--panel); border-right:1px solid var(--line); padding:1.4rem 1.1rem 3rem;
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:.86rem;
+}
+#nav .brand{font-weight:700; font-size:1.02rem; letter-spacing:.01em; margin:0 0 .2rem}
+#nav .brand span{color:var(--accent)}
+#nav .sub{color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.12em; margin-bottom:1.1rem}
+#nav a{display:block; color:var(--muted); text-decoration:none; padding:.32rem .55rem; border-radius:6px; border-left:2px solid transparent; line-height:1.35}
+#nav a:hover{color:var(--text); background:var(--panel2)}
+#nav a.active{color:var(--accent); background:var(--panel2); border-left-color:var(--accent)}
+#nav a b{color:inherit; font-weight:600}
+#nav .num{display:inline-block; width:1.35em; color:var(--accent); opacity:.85}
+#nav .grp{margin-top:.9rem}
+#nav .grp-title{font-size:.68rem; text-transform:uppercase; letter-spacing:.14em; color:var(--muted); opacity:.8; padding:.6rem .55rem .2rem}
+/* ---------- main ---------- */
+main{flex:1 1 auto; min-width:0; padding:2.2rem clamp(1rem,4vw,4rem) 6rem; max-width:1000px}
+h1,h2,h3,h4{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.2; letter-spacing:-.01em}
+h1{font-size:clamp(1.9rem,4vw,2.7rem); margin:.2rem 0 .4rem}
+h2{font-size:1.62rem; margin:3.6rem 0 .9rem; padding-bottom:.45rem; border-bottom:1px solid var(--line)}
+h2 .n{color:var(--accent); font-weight:600; margin-right:.45rem}
+h3{font-size:1.16rem; margin:2rem 0 .5rem}
+h4{font-size:.98rem; margin:1.4rem 0 .3rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; font-size:.78rem}
+p{margin:.7rem 0}
+a{color:var(--accent)}
+ul,ol{padding-left:1.3rem}
+li{margin:.3rem 0}
+code,kbd,pre{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+code{background:var(--inline); padding:.12em .38em; border-radius:4px; font-size:.87em}
+kbd{border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:.05em .4em; font-size:.8em; background:var(--panel2)}
+.lead{font-size:1.1rem; color:var(--muted)}
+.tag{display:inline-block; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.7rem; letter-spacing:.09em; text-transform:uppercase; padding:.16rem .5rem; border-radius:999px; background:var(--panel2); color:var(--muted); border:1px solid var(--line); margin-right:.3rem}
+.meta{display:flex; flex-wrap:wrap; gap:.35rem; margin:.6rem 0 0}
+/* ---------- code ---------- */
+.code{position:relative; margin:1.1rem 0; background:var(--code); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:var(--shadow)}
+.code-hd{display:flex; justify-content:space-between; align-items:center; padding:.35rem .7rem; background:var(--panel2); border-bottom:1px solid var(--line); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; color:var(--muted); letter-spacing:.05em}
+.code pre{margin:0; padding:.95rem 1rem; overflow-x:auto; font-size:.83rem; line-height:1.55; tab-size:4}
+.copy{background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:5px; font:inherit; font-size:.68rem; padding:.1rem .45rem; cursor:pointer}
+.copy:hover{color:var(--text); border-color:var(--accent)}
+.copy.done{color:var(--accent2); border-color:var(--accent2)}
+/* ---------- callouts & tables ---------- */
+.box{border-left:3px solid var(--accent); background:var(--panel); padding:.8rem 1rem; margin:1.1rem 0; border-radius:0 8px 8px 0}
+.box p:first-child{margin-top:0} .box p:last-child{margin-bottom:0}
+.box.warn{border-left-color:var(--warn)} .box.warn .lbl{color:var(--warn)}
+.box.tip{border-left-color:var(--accent2)} .box.tip .lbl{color:var(--accent2)}
+.box .lbl{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.7rem; text-transform:uppercase; letter-spacing:.11em; font-weight:700; display:block; margin-bottom:.15rem; color:var(--accent)}
+table{width:100%; border-collapse:collapse; margin:1.1rem 0; font-size:.9rem; font-family:ui-sans-serif,system-ui,sans-serif}
+th,td{text-align:left; padding:.5rem .6rem; border-bottom:1px solid var(--line); vertical-align:top}
+th{color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; font-weight:600}
+tbody tr:hover{background:var(--panel)}
+.tw{overflow-x:auto}
+/* ---------- quiz ---------- */
+details{border:1px solid var(--line); border-radius:8px; padding:.65rem .9rem; margin:.55rem 0; background:var(--panel)}
+details summary{cursor:pointer; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.95rem; font-weight:600}
+details[open] summary{margin-bottom:.5rem; color:var(--accent)}
+details p{font-size:.95rem; color:var(--text)}
+/* ---------- misc ---------- */
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:.9rem; margin:1.2rem 0}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:.9rem 1rem}
+.card h4{margin:0 0 .25rem; color:var(--text); text-transform:none; letter-spacing:0; font-size:.98rem; font-weight:650}
+.card p{margin:.25rem 0 0; font-size:.88rem; color:var(--muted)}
+kbd{white-space:nowrap}
+.small{font-size:.85rem; color:var(--muted)}
+hr{border:0; border-top:1px solid var(--line); margin:2.5rem 0}
+.topbar{display:none}
+#menu{display:none}
+@media (max-width: 900px){
+  .layout{display:block}
+  #nav{position:fixed; inset:0 auto 0 0; z-index:60; transform:translateX(-100%); transition:transform .22s ease; width:280px; height:100%}
+  #nav.open{transform:none; box-shadow:var(--shadow)}
+  #menu{display:inline-block; position:fixed; right:1rem; bottom:1rem; z-index:70; width:48px; height:48px; border-radius:50%; background:var(--accent); color:#fff; border:0; font-size:1.2rem; cursor:pointer; box-shadow:var(--shadow)}
+  main{padding-top:1.4rem}
+}
+@media print{
+  #nav,#menu,#progress,.copy{display:none!important}
+  body{background:#fff; color:#000; font-size:11pt}
+  main{max-width:none; padding:0}
+  code{background:#f1f1f1; color:#000}
+  .code{box-shadow:none; background:#fff; border-color:#bbb}
+  .code-hd{background:#f5f5f5; color:#333}
+  .code pre{font-size:9pt; white-space:pre-wrap; color:#000}
+  .box{background:#fafafa; border-color:#999}
+  details{background:#fff; border-color:#bbb}
+  table{font-size:9pt} th{color:#333} tbody tr:hover{background:none}
+  a{color:#000; text-decoration:none}
+  h2{page-break-after:avoid}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="layout">
+
+<nav id="nav" aria-label="Contents">
+  <p class="brand">Linux <span>IPC</span></p>
+  <p class="sub">Study companion</p>
+  <a href="#start"><b>Start here</b></a>
+  <a href="#foundations"><b>0 &nbsp;Foundations</b></a>
+  <div class="grp"><div class="grp-title">The five techniques</div>
+    <a href="#uds"><span class="num">1</span>Unix domain sockets</a>
+    <a href="#mux"><span class="num">2</span>Multiplexing: select &amp; friends</a>
+    <a href="#mq"><span class="num">3</span>Message queues</a>
+    <a href="#shm"><span class="num">4</span>Shared memory</a>
+    <a href="#signals"><span class="num">5</span>Signals</a>
+  </div>
+  <div class="grp"><div class="grp-title">Going further</div>
+    <a href="#pipes"><span class="num">6</span>Pipes &amp; FIFOs</a>
+    <a href="#tcp"><span class="num">7</span>TCP/IP sockets</a>
+    <a href="#multi"><span class="num">8</span>Multiplexing everything</a>
+    <a href="#choose"><span class="num">9</span>Choosing a mechanism</a>
+  </div>
+  <div class="grp"><div class="grp-title">Practice</div>
+    <a href="#project"><span class="num">10</span>The ring-memory project</a>
+    <a href="#cheat"><span class="num">11</span>Cheat sheet &amp; debugging</a>
+    <a href="#quiz"><span class="num">12</span>Self-check questions</a>
+    <a href="#refs">Further reading</a>
+  </div>
+</nav>
+<button id="menu" aria-label="Toggle contents">☰</button>
+
+<main>
+
+<h1>How Linux processes talk to each other</h1>
+<p class="lead">A readable companion to a hands-on Linux IPC course: the five mechanisms it teaches, how each one really works, when to reach for it, and the C you write to use it. Everything here is self-contained — no account, no network, no build step. Open the file and read.</p>
+<div class="meta">
+  <span class="tag">Unix domain sockets</span>
+  <span class="tag">select / poll / epoll</span>
+  <span class="tag">POSIX message queues</span>
+  <span class="tag">mmap &amp; shared memory</span>
+  <span class="tag">signals</span>
+  <span class="tag">TCP &amp; UDP</span>
+</div>
+
+<div class="box tip">
+  <span class="lbl">How to use this page</span>
+  <p>Read top to bottom the first time; afterwards use the sidebar as an index. Every code listing is a real, compilable program — they also live in the <code>examples/</code> folder next to this file with a <code>Makefile</code>. The self-check questions at the end are the fastest way to find out what you actually absorbed.</p>
+</div>
+
+<h2 id="start">Start here: why IPC exists at all</h2>
+
+<p>A process is, deliberately, a sealed box. It has its own virtual address space, and the hardware plus the kernel refuse to let it read or write another process's memory. That isolation is the foundation of stability and security on a multi-user machine: one crashing or malicious program cannot casually corrupt another.</p>
+
+<p>But real systems are not single processes. A browser has a process per tab, a database has a server plus clients, a desktop has a compositor talking to an input daemon, a build tool has a compiler pool. The moment work is split across processes, those processes need to exchange data and to coordinate <em>when</em> each of them acts. <strong>Inter-process communication (IPC) is the set of kernel-provided channels that make that possible without breaking the isolation.</strong></p>
+
+<p>That last clause matters: almost every IPC mechanism is mediated by the kernel. Your process asks the kernel to create an object; the kernel owns the object and copies data in and out of it (or maps pages of it) on your behalf. Understanding <em>what the kernel is holding</em> for you is most of understanding IPC.</p>
+
+<h3>Two families, and a useful mental model</h3>
+<div class="cards">
+  <div class="card">
+    <h4>Message passing</h4>
+    <p>You hand the kernel a buffer; it delivers bytes or records to the other side. Pipes, sockets, message queues. Simple to reason about, boundaries preserved, one or two copies of the data.</p>
+  </div>
+  <div class="card">
+    <h4>Shared state</h4>
+    <p>Two processes map the same physical pages. No copying, maximum speed, but <em>you</em> must build the synchronisation. Shared memory is the only true member.</p>
+  </div>
+  <div class="card">
+    <h4>Notification</h4>
+    <p>No payload worth speaking of — just "something happened". Signals are the classic example; eventfd and futexes are the modern machinery underneath.</p>
+  </div>
+</div>
+
+<p>A second useful axis is <strong>lifetime and naming</strong>. Some channels live only as long as the processes that hold them (an anonymous pipe, a socketpair, an anonymous <code>mmap</code>). Others are <em>named objects in the kernel</em>: a path to a Unix socket, a name in <code>/dev/shm</code>, a POSIX queue name. Named objects survive the death of the process that created them, which is exactly why they need an explicit "delete" step that beginners forget.</p>
+
+<p>A third axis is <strong>scope</strong>: same machine, or across the network. Unix domain sockets, queues, shared memory and signals are local only. TCP/IP sockets work locally <em>and</em> remotely, at the cost of going through the full network stack.</p>
+
+<div class="box">
+  <span class="lbl">The one idea to keep</span>
+  <p>Choosing an IPC mechanism is choosing a trade-off between <b>copying</b> (safe, simple, slower), <b>sharing</b> (fast, needs synchronisation), and <b>reach</b> (local only vs. across hosts). Nothing on this page escapes that triangle.</p>
+</div>
+
+<h2 id="foundations">0 &nbsp;Foundations you need before the techniques</h2>
+
+<p>Four ideas recur in every section below. If they are solid, the rest is mostly API memorisation.</p>
+
+<h3>0.1 &nbsp;A process is more than its code</h3>
+<p>At any instant a running process owns: a virtual address space, one or more threads of execution, a table of open file descriptors, a set of signal dispositions and a signal mask, and assorted credentials. IPC touches all of these — sockets and queues are file descriptors, shared memory is address space, signals are dispositions.</p>
+
+<h3>0.2 &nbsp;Virtual memory, pages, and why <code>mmap</code> is magic</h3>
+<p>Each process sees a private, contiguous-looking address space. The kernel and the CPU's memory-management unit translate those virtual addresses into physical frames using <strong>page tables</strong>, in units called pages (4&nbsp;KiB typically). Two processes normally get different physical pages even at the same virtual address.</p>
+<p><code>mmap()</code> is the system call that lets a process install its own page-table entries. Ask it to map a file, and page faults pull file contents into physical pages on demand; write through the mapping and the page cache is updated. Ask it to map the <em>same</em> object in two processes with <code>MAP_SHARED</code>, and both page tables point at the same physical pages. That is shared memory — not a special kind of memory, just two page tables aiming at the same frames.</p>
+
+<div class="code">
+<div class="code-hd"><span>mental picture</span><button class="copy">copy</button></div>
+<pre>process A                 kernel                    process B
+---------                 ------                    ---------
+virtual 0x7f..a000  --&gt;  physical frame #4182  &lt;--  virtual 0x7f..3000
+                          (one copy of the bytes)
+
+write in A is visible in B immediately: same RAM, two mappings</pre>
+</div>
+
+<h3>0.3 &nbsp;File descriptors are the universal handle</h3>
+<p>On Linux, "everything is a file" is only half true, but the useful half is: pipes, sockets, terminals, eventfds, signalfds, and (on glibc) POSIX message queues all appear as <strong>file descriptors</strong> — small integers indexing a per-process table. That uniformity is what makes a single <code>select()</code>/<code>poll()</code> loop able to wait on wildly different IPC objects at once.</p>
+
+<table>
+<thead><tr><th>Operation</th><th>Works on</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>read()</code> / <code>write()</code></td><td>pipes, sockets, files, eventfd</td><td>byte streams; no message boundaries unless the object preserves them</td></tr>
+<tr><td><code>send()</code> / <code>recv()</code></td><td>sockets</td><td>same as read/write plus flags; <code>recv</code> on a datagram socket returns one whole datagram</td></tr>
+<tr><td><code>close()</code></td><td>any fd</td><td>drops one reference; the kernel frees the object when the last reference goes</td></tr>
+<tr><td><code>fcntl(fd, F_SETFL, O_NONBLOCK)</code></td><td>any fd</td><td>turn "wait until ready" into "return <code>EAGAIN</code> immediately"</td></tr>
+<tr><td><code>dup()</code> / <code>fork()</code></td><td>any fd</td><td>reference count increases; both handles share the same open file description</td></tr>
+</tbody>
+</table>
+
+<h3>0.4 &nbsp;Blocking, partial I/O, and <code>errno</code></h3>
+<p>By default a read on an empty pipe <em>sleeps</em> until data arrives. That is convenient until one process must serve several peers — then one blocked read stalls everyone. The two escapes are <strong>non-blocking mode</strong> (return <code>-1</code> with <code>errno == EAGAIN</code>) and <strong>multiplexing</strong> (ask the kernel which descriptors are ready before touching any of them). Section 2 is entirely about the second.</p>
+<p>Two habits save hours of debugging. First, check every system call and print <code>perror("what I was doing")</code> on failure. Second, remember that a successful stream <code>read()</code> may return fewer bytes than you asked for — never assume one write equals one read.</p>
+
+<div class="code">
+<div class="code-hd"><span>build &amp; run</span><button class="copy">copy</button></div>
+<pre>gcc -Wall -Wextra -g -o prog prog.c
+./prog
+
+# older glibc (&lt; 2.34) needs the realtime library for mq_* and shm_*:
+gcc -Wall -Wextra -g -o prog prog.c -lrt
+
+# see what the kernel is doing on your behalf:
+strace -f -e trace=network,ipc ./prog</pre>
+</div>
+
+<div class="box warn">
+  <span class="lbl">Habit</span>
+  <p>Compile with <code>-Wall -Wextra</code> from day one. Most IPC bugs are not exotic: they are an unchecked return value, a buffer length that ignores the terminating NUL, or a missing <code>unlink()</code> that turns the second run of the program into a confusing <code>EADDRINUSE</code>.</p>
+</div>
+<h2 id="uds">1 &nbsp;Unix domain sockets</h2>
+
+<p>A socket is an endpoint for communication. The API was designed for the network, but it has a local variant — <code>AF_UNIX</code>, also called <code>AF_LOCAL</code> — where the "address" is a path in the filesystem (or a name in an abstract namespace) instead of an IP address and port. The kernel short-circuits the network stack entirely: data goes from one process's buffer into the other's through kernel memory, no packets, no checksums, no routing.</p>
+
+<p>If you have ever used <code>docker</code>, <code>systemd</code>, <code>X11</code>, <code>postgres</code> or <code>ssh-agent</code> locally, you have used Unix domain sockets. They are the default choice for "two programs on one machine need a reliable conversation".</p>
+
+<h3>1.1 &nbsp;Why they beat a TCP socket on loopback</h3>
+<ul>
+<li><strong>Cheaper</strong> — no TCP handshake, no checksumming, no IP headers.</li>
+<li><strong>Filesystem permissions apply</strong> — the socket file's mode and owner decide who may connect, which is far simpler than firewall rules.</li>
+<li><strong>Identity</strong> — the peer's credentials (pid, uid, gid) are available via <code>SO_PEERCRED</code>; you can trust who you are talking to.</li>
+<li><strong>Extras</strong> — you can pass open file descriptors between processes (<code>SCM_RIGHTS</code>), which TCP cannot do.</li>
+</ul>
+<p>They cannot cross machines, and the address is a path (limited to about 107 bytes), so they are a poor fit for anything that might later need to be distributed.</p>
+
+<h3>1.2 &nbsp;Stream or datagram?</h3>
+<table>
+<thead><tr><th></th><th><code>SOCK_STREAM</code></th><th><code>SOCK_DGRAM</code></th></tr></thead>
+<tbody>
+<tr><td>Model</td><td>connection-oriented, like TCP</td><td>connectionless, like UDP</td></tr>
+<tr><td>Server calls</td><td>socket → bind → listen → accept</td><td>socket → bind → recvfrom</td></tr>
+<tr><td>Client calls</td><td>socket → connect → read/write</td><td>socket → sendto (may bind an address first to receive replies)</td></tr>
+<tr><td>Boundaries</td><td>none: a byte stream you must frame yourself</td><td>preserved: one send = one receive</td></tr>
+<tr><td>Use when</td><td>a request/response conversation, lots of data</td><td>small independent messages, no connection state</td></tr>
+</tbody>
+</table>
+
+<h3>1.3 &nbsp;The lifecycle, and where beginners trip</h3>
+<ol>
+<li><code>socket(AF_UNIX, SOCK_STREAM, 0)</code> returns a descriptor. Nothing is visible yet.</li>
+<li><code>bind()</code> attaches the address. For <code>AF_UNIX</code> this <em>creates a socket file</em> on disk. If a previous run crashed and left the file behind, bind fails with <code>EADDRINUSE</code> — which is why every real server calls <code>unlink(path)</code> first (or catches the error and checks whether anything is listening).</li>
+<li><code>listen(fd, backlog)</code> turns the descriptor into a <em>listening</em> socket. It no longer carries data; it only produces connections.</li>
+<li><code>accept()</code> blocks until a client connects, then returns a <strong>new</strong> descriptor for that one client. The listening descriptor stays open and keeps accepting. A server that forgets this distinction and reads from the listening socket will get <code>EINVAL</code>.</li>
+<li>Client: <code>connect()</code>, then plain <code>read()</code>/<code>write()</code>.</li>
+<li>Both sides <code>close()</code>; the path should be <code>unlink()</code>ed by whoever owns it.</li>
+</ol>
+
+<div class="box warn">
+  <span class="lbl">Common mistake</span>
+  <p>Forgetting that <code>accept()</code> gives you a new fd is the classic bug. The second classic is forgetting <code>unlink()</code> before <code>bind()</code>. The third is assuming <code>read()</code> returns whole messages — on a stream socket it returns whatever is available, so you need a framing rule (fixed-size structs, a length prefix, or a delimiter).</p>
+</div>
+
+<h3>1.4 &nbsp;A working server: sums integers per client</h3>
+<p>This server speaks a deliberately simple protocol: the client sends native-endian <code>int</code>s; the server replies with the running total after each one. Zero means "I'm done". It handles many clients at once with <code>select()</code>, explained in the next section.</p>
+
+<div class="code">
+<div class="code-hd"><span>examples/uds_server.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;errno.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;sys/un.h&gt;
+#include &lt;sys/select.h&gt;
+
+#define SOCK_PATH   "/tmp/uds_sum.sock"
+#define MAX_CLIENTS 64
+
+int main(void)
+{
+    int lfd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (lfd &lt; 0) { perror("socket"); exit(1); }
+
+    struct sockaddr_un addr;
+    memset(&amp;addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    strncpy(addr.sun_path, SOCK_PATH, sizeof addr.sun_path - 1);
+
+    unlink(SOCK_PATH);                 /* stale file from an earlier crash */
+    if (bind(lfd, (struct sockaddr *)&amp;addr, sizeof addr) &lt; 0) { perror("bind"); exit(1); }
+    if (listen(lfd, 8) &lt; 0) { perror("listen"); exit(1); }
+
+    int  cfd[MAX_CLIENTS], sum[MAX_CLIENTS];
+    for (int i = 0; i &lt; MAX_CLIENTS; i++) { cfd[i] = -1; sum[i] = 0; }
+
+    for (;;) {
+        fd_set rset;
+        FD_ZERO(&amp;rset);
+        FD_SET(lfd, &amp;rset);
+        int maxfd = lfd;
+
+        for (int i = 0; i &lt; MAX_CLIENTS; i++)
+            if (cfd[i] &gt;= 0) { FD_SET(cfd[i], &amp;rset); if (cfd[i] &gt; maxfd) maxfd = cfd[i]; }
+
+        if (select(maxfd + 1, &amp;rset, NULL, NULL, NULL) &lt; 0) {
+            if (errno == EINTR) continue;      /* a signal interrupted us */
+            perror("select");
+            break;
+        }
+
+        if (FD_ISSET(lfd, &amp;rset)) {           /* new client */
+            int fd = accept(lfd, NULL, NULL);
+            if (fd &gt;= 0) {
+                int i = 0;
+                while (i &lt; MAX_CLIENTS &amp;&amp; cfd[i] &gt;= 0) i++;
+                if (i == MAX_CLIENTS) close(fd);           /* table full: reject */
+                else { cfd[i] = fd; sum[i] = 0; printf("slot %d connected\n", i); }
+            }
+        }
+
+        for (int i = 0; i &lt; MAX_CLIENTS; i++) {           /* readable clients */
+            if (cfd[i] &lt; 0 || !FD_ISSET(cfd[i], &amp;rset)) continue;
+
+            int v;
+            ssize_t n = read(cfd[i], &amp;v, sizeof v);
+            if (n == 0) {                                  /* peer closed */
+                printf("slot %d disconnected\n", i);
+                close(cfd[i]); cfd[i] = -1;
+                continue;
+            }
+            if (n != (ssize_t)sizeof v) continue;          /* partial read: see text */
+
+            sum[i] += v;
+            write(cfd[i], &amp;sum[i], sizeof sum[i]);
+            if (v == 0) { close(cfd[i]); cfd[i] = -1; }
+        }
+    }
+    close(lfd);
+    unlink(SOCK_PATH);
+    return 0;
+}</pre>
+</div>
+
+<div class="box">
+  <span class="lbl">Note on the partial read</span>
+  <p>Real code must accumulate bytes until it has a whole <code>int</code>; otherwise a split TCP-style delivery leaves the server reading garbage. On a local stream socket a 4-byte write usually arrives whole, so the snippet is honest but simplified. The robust pattern is a small per-client buffer plus an offset, and a loop that only consumes complete records.</p>
+</div>
+
+<h3>1.5 &nbsp;The client</h3>
+<div class="code">
+<div class="code-hd"><span>examples/uds_client.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;sys/un.h&gt;
+
+#define SOCK_PATH "/tmp/uds_sum.sock"
+
+int main(void)
+{
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd &lt; 0) { perror("socket"); exit(1); }
+
+    struct sockaddr_un addr;
+    memset(&amp;addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    strncpy(addr.sun_path, SOCK_PATH, sizeof addr.sun_path - 1);
+
+    if (connect(fd, (struct sockaddr *)&amp;addr, sizeof addr) &lt; 0) {
+        perror("connect");            /* ENOENT: server not running */
+        exit(1);
+    }
+
+    int v;
+    while (printf("number (0 to quit): "), fflush(stdout), scanf("%d", &amp;v) == 1) {
+        if (write(fd, &amp;v, sizeof v) != sizeof v) { perror("write"); break; }
+        if (v == 0) break;
+
+        int total;
+        if (read(fd, &amp;total, sizeof total) != sizeof total) { perror("read"); break; }
+        printf("running total: %d\n", total);
+    }
+    close(fd);
+    return 0;
+}</pre>
+</div>
+
+<h3>1.6 &nbsp;Two more things worth knowing</h3>
+<p><strong>Abstract namespace.</strong> On Linux, if <code>sun_path[0]</code> is <code>'\0'</code>, the rest of the array is a name in the abstract namespace — no filesystem entry, no permissions, no cleanup, automatically released at process exit. <code>ss -x -a</code> shows them with a leading <code>@</code>. Handy for services that must never leave a stale file behind; unsuitable if you want filesystem-based access control.</p>
+<p><strong>Passing file descriptors.</strong> With <code>sendmsg()</code> and a control message of type <code>SCM_RIGHTS</code> you can hand an open descriptor to another process, which then reads and writes the <em>same</em> open file description. This is how a desktop portal gives a sandboxed app access to one file, and how a privileged daemon can let a client use a device it cannot open itself.</p>
+
+<hr>
+
+<h2 id="mux">2 &nbsp;Multiplexing: how one process serves many peers</h2>
+
+<p>The server above could have been written naively: accept one client, read from it until it disconnects, then accept the next. That works, and it is where every socket tutorial starts — but it means client two waits for client one to leave, and a silent client freezes the whole server. That is the "single-client limitation", and the cure is multiplexing.</p>
+
+<p>The idea is simple: instead of blocking on one descriptor, hand the kernel a <em>set</em> of descriptors and ask, "wake me when any of these is ready for reading (or writing, or has an error)". The call returns with the set rewritten to show which ones. You then service only those, and loop.</p>
+
+<h3>2.1 &nbsp;<code>select()</code> mechanics</h3>
+<div class="code">
+<div class="code-hd"><span>the five things to get right</span><button class="copy">copy</button></div>
+<pre>fd_set rset;
+FD_ZERO(&amp;rset);            /* 1. clear the set — uninitialised bits are UB */
+FD_SET(fd, &amp;rset);         /* 2. add each descriptor you care about   */
+
+int n = select(maxfd + 1, &amp;rset, NULL, NULL, NULL);
+                           /* 3. maxfd is the HIGHEST fd, plus one   */
+                           /* 4. NULL timeout = wait forever         */
+
+if (n &gt; 0 &amp;&amp; FD_ISSET(fd, &amp;rset))
+    read(fd, ...);         /* 5. only touch fds that are ready       */</pre>
+</div>
+
+<ul>
+<li><strong>The set is destroyed by the call.</strong> You must rebuild it every iteration. This is not a bug; it is the API.</li>
+<li><strong><code>select()</code> modifies the timeout</strong> too, telling you how much was left — so pass a fresh copy each time.</li>
+<li><strong><code>FD_SETSIZE</code> is 1024</strong> on Linux. Higher descriptors are silently ignored, which produces a server that mysteriously stops answering after ~1000 connections.</li>
+<li><strong><code>EINTR</code></strong>: a signal can interrupt the wait. Just loop again.</li>
+<li><strong>Ready means ready.</strong> For a listening socket it means "an accept will not block"; for a client socket it means "a read will return at least one byte, or 0 for EOF". It does not mean the whole message is there.</li>
+</ul>
+
+<h3>2.2 &nbsp;The multiplexed-server state machine</h3>
+<p>Every such server, whatever the transport, is the same loop. Learn it once and it transfers directly from Unix sockets to TCP, and from TCP back to message queues.</p>
+
+<div class="code">
+<div class="code-hd"><span>the invariant</span><button class="copy">copy</button></div>
+<pre>create + bind the listening endpoint          (once)
+loop forever:
+    build read-set  = { listening fd } ∪ { every live client fd }
+    n = select(...)                           (sleep until something happens)
+    if listening fd is ready:
+        fd = accept(...)                      (never blocks now)
+        add fd to the client table
+    for each client fd that is ready:
+        n = read(fd, buf, sizeof buf)
+        if n == 0:  close(fd); remove from table      (peer left)
+        else:       handle the request; maybe write a reply
+    if write(fd) returned EAGAIN:
+        remember the unsent bytes and register interest in writability</pre>
+</div>
+
+<p>The last two lines are the part tutorials skip. A large reply may not fit in the socket buffer, so <code>write()</code> can block (bad in a single-threaded server) or fail with <code>EAGAIN</code> if the fd is non-blocking. The complete solution is an outbound queue per client plus <code>select()</code> on the write set. For small replies, as in this course, you can get away with a straightforward blocking write.</p>
+
+<h3>2.3 &nbsp;The modern alternatives</h3>
+<div class="tw">
+<table>
+<thead><tr><th></th><th><code>select</code></th><th><code>poll</code></th><th><code>epoll</code></th></tr></thead>
+<tbody>
+<tr><td>Set representation</td><td>bitmask, rebuilt each call</td><td>array of <code>struct pollfd</code></td><td>kernel-side interest list, added once</td></tr>
+<tr><td>Max descriptors</td><td><code>FD_SETSIZE</code> (1024)</td><td>no fixed limit</td><td>no fixed limit</td></tr>
+<tr><td>Cost per call</td><td>O(highest fd) copy in and out</td><td>O(n) copy in and out</td><td>O(ready) after registration</td></tr>
+<tr><td>Event detail</td><td>read/write/except only</td><td>read/write/error/hangup/priority</td><td>many events, edge or level triggered</td></tr>
+<tr><td>Portability</td><td>POSIX, everywhere</td><td>POSIX, everywhere</td><td>Linux (BSD has kqueue)</td></tr>
+<tr><td>Still used for</td><td>teaching, tiny tools, portability</td><td>scripts, small servers, <code>ppp</code></td><td>anything that scales</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Level-triggered</strong> epoll (the default) wakes you as long as data remains unread — same semantics as select, just faster. <strong>Edge-triggered</strong> wakes you only when new data <em>arrives</em>, so you must drain the descriptor completely on each wake, usually with non-blocking I/O in a loop until <code>EAGAIN</code>. Getting edge-triggering wrong produces the classic "server stops reading after the first chunk" bug. For learning, stay with <code>select()</code>; for production code today, use <code>epoll</code> (or a library that wraps it).</p>
+
+<div class="box tip">
+  <span class="lbl">Try it</span>
+  <p>Run the server, then three clients in three terminals. Each gets its own running total, and none of them waits for the others. That is the whole point of multiplexing — verify it by adding a <code>sleep(5)</code> in one client and watching the others carry on.</p>
+</div>
+
+<hr>
+
+<h2 id="mq">3 &nbsp;Message queues</h2>
+
+<p>A message queue is a kernel-resident FIFO of discrete records. Unlike a pipe or a socket, it has a <strong>name</strong>, an explicit <strong>message size</strong>, and a <strong>priority</strong> per message. Unlike shared memory, it copies data — safe boundaries, at the price of two copies.</p>
+
+<p>Think of it as a mailbox that lives in the kernel: the sender drops a message with a label, the receiver picks messages out. The sender need not be running at the same time as the receiver, which is what makes queues useful for decoupling.</p>
+
+<h3>3.1 &nbsp;POSIX queues vs. System V queues</h3>
+<p>Linux has two generations of message-queue API. This course uses the POSIX one (<code>mq_*</code>), and so should you for new code.</p>
+<div class="tw">
+<table>
+<thead><tr><th></th><th>POSIX (<code>mq_*</code>)</th><th>System V (<code>msgget</code>, <code>msgsnd</code>, <code>msgrcv</code>)</th></tr></thead>
+<tbody>
+<tr><td>Naming</td><td><code>"/name"</code>, lives in the <code>mqueue</code> filesystem</td><td>integer key, often from <code>ftok()</code></td></tr>
+<tr><td>Handle</td><td><code>mqd_t</code> — a real fd on glibc, so select/poll/epoll work</td><td>integer id, not a descriptor</td></tr>
+<tr><td>Priorities</td><td>per message, highest first</td><td>by message <em>type</em>, which you select on</td></tr>
+<tr><td>Introspection</td><td><code>ls /dev/mqueue</code>, <code>cat</code> the file</td><td><code>ipcs -q</code>, <code>ipcrm</code></td></tr>
+<tr><td>Notification</td><td><code>mq_notify()</code> sends a signal or spawns a thread</td><td>none built in</td></tr>
+<tr><td>Cleanup</td><td><code>mq_unlink</code>; auto-freed when last user closes</td><td>persists until <code>ipcrm</code> or reboot</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>3.2 &nbsp;The API in one table</h3>
+<table>
+<thead><tr><th>Call</th><th>Purpose</th><th>Failure / gotcha</th></tr></thead>
+<tbody>
+<tr><td><code>mq_open(name, oflag, mode, attr)</code></td><td>create or open; returns <code>mqd_t</code></td><td>name must start with <code>/</code> and contain no other <code>/</code>; <code>mode</code>/<code>attr</code> only used with <code>O_CREAT</code> (and then all four args are required)</td></tr>
+<tr><td><code>mq_send(mq, msg, len, prio)</code></td><td>enqueue</td><td>blocks when the queue is full unless <code>O_NONBLOCK</code>; prio must be ≤ <code>MQ_PRIO_MAX</code> (32); <code>len</code> must not exceed <code>mq_msgsize</code></td></tr>
+<tr><td><code>mq_receive(mq, buf, len, &amp;prio)</code></td><td>dequeue the highest-priority, oldest message</td><td>blocks when empty; buffer must be at least <code>mq_msgsize</code>; returns byte count, not a NUL-terminated string</td></tr>
+<tr><td><code>mq_close(mq)</code></td><td>drop this process's reference</td><td>queue is destroyed only when the name was unlinked <em>and</em> the last reference closes</td></tr>
+<tr><td><code>mq_unlink(name)</code></td><td>remove the name immediately</td><td>like <code>unlink()</code> on a file: existing users keep working until they close</td></tr>
+<tr><td><code>mq_getattr</code> / <code>mq_setattr</code></td><td>inspect or change flags and limits</td><td>cannot grow a queue beyond its creation limits</td></tr>
+<tr><td><code>mq_notify</code></td><td>get a signal (or a thread) when a message arrives</td><td>one notification registration per queue at a time</td></tr>
+<tr><td><code>mq_timedsend</code> / <code>mq_timedreceive</code></td><td>same, with a deadline</td><td>returns <code>ETIMEDOUT</code></td></tr>
+</tbody>
+</table>
+
+<p>Default limits live in <code>/proc/sys/fs/mqueue/</code>: <code>msg_max</code> (10 messages), <code>msgsize_max</code> (8192 bytes), <code>queues_max</code> (256). If <code>mq_open</code> fails with <code>EINVAL</code>, you probably asked for <code>mq_maxmsg</code> or <code>mq_msgsize</code> above those. Raise them with <code>sysctl</code> or run as a user with a higher limit.</p>
+
+<h3>3.3 &nbsp;Receiver and sender</h3>
+<div class="code">
+<div class="code-hd"><span>examples/mq_recv.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;mqueue.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;errno.h&gt;
+#include &lt;unistd.h&gt;
+
+#define QNAME  "/demoq"
+#define MSGSZ  128
+#define MAXMSG 10
+
+int main(void)
+{
+    struct mq_attr attr;
+    memset(&amp;attr, 0, sizeof attr);
+    attr.mq_maxmsg  = MAXMSG;
+    attr.mq_msgsize = MSGSZ;
+
+    mqd_t mq = mq_open(QNAME, O_CREAT | O_RDONLY, 0600, &amp;attr);
+    if (mq == (mqd_t)-1) { perror("mq_open"); exit(1); }
+
+    char buf[MSGSZ];
+    unsigned prio;
+
+    printf("receiver ready, waiting on %s\n", QNAME);
+    for (;;) {
+        ssize_t n = mq_receive(mq, buf, sizeof buf, &amp;prio);
+        if (n &lt; 0) { perror("mq_receive"); break; }
+
+        printf("[prio %u] %.*s\n", prio, (int)n, buf);
+        if (strncmp(buf, "quit", 4) == 0) break;
+    }
+
+    mq_close(mq);
+    mq_unlink(QNAME);      /* remove the name; queue dies at last close */
+    return 0;
+}</pre>
+</div>
+
+<div class="code">
+<div class="code-hd"><span>examples/mq_send.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;mqueue.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;unistd.h&gt;
+
+#define QNAME "/demoq"
+
+int main(int argc, char **argv)
+{
+    unsigned prio = (argc &gt; 2) ? (unsigned)atoi(argv[2]) : 1;
+
+    mqd_t mq = mq_open(QNAME, O_WRONLY);      /* receiver creates it */
+    if (mq == (mqd_t)-1) { perror("mq_open"); exit(1); }
+
+    const char *msg = (argc &gt; 1) ? argv[1] : "hello";
+    if (mq_send(mq, msg, strlen(msg) + 1, prio) &lt; 0) {
+        perror("mq_send");
+        exit(1);
+    }
+    mq_close(mq);
+    return 0;
+}</pre>
+</div>
+
+<p>Compile with <code>-lrt</code> on older systems, run the receiver, then in another terminal:</p>
+<div class="code">
+<div class="code-hd"><span>shell</span><button class="copy">copy</button></div>
+<pre>./mq_recv
+./mq_send "low priority"  1
+./mq_send "urgent"        9
+./mq_send "quit"          1
+
+# inspect the kernel object while it exists:
+ls -l /dev/mqueue/
+cat /dev/mqueue/demoq</pre>
+</div>
+
+<div class="box warn">
+  <span class="lbl">Priority is not FIFO</span>
+  <p>The receiver always gets the <em>highest-priority</em> message first; among equal priorities it is FIFO. If you expected strict ordering, your "urgent" message will overtake the backlog. That is the feature — it is also a common source of surprise in debugging. When priority is irrelevant, pass 1 everywhere.</p>
+</div>
+
+<h3>3.4 &nbsp;Design notes</h3>
+<ul>
+<li><strong>One queue, many senders, one receiver</strong> is the natural topology: senders need only the name, the receiver serialises the work. Multiple receivers on one queue is a ready-made work distribution, but a message goes to exactly one of them.</li>
+<li><strong>Persistence is not durability.</strong> Queues vanish on reboot and hold data only in kernel RAM. They are not a substitute for a database or a journal.</li>
+<li><strong>Message size is capped at creation</strong>, so declare a header struct with a fixed max payload; variable-length blobs belong in shared memory or a file with a pointer in the message.</li>
+<li><strong>Do not put pointers in messages.</strong> Addresses mean nothing in another process. Send offsets, or indices into a shared mapping.</li>
+<li><strong>A blocking receiver can be woken without data</strong> by a signal; check <code>errno == EINTR</code> and retry.</li>
+</ul>
+
+<hr>
+
+<h2 id="shm">4 &nbsp;Shared memory</h2>
+
+<p>Every mechanism so far copies bytes through the kernel. Shared memory does not: two processes map the same physical pages, and a store in one is instantly visible to the other. It is the fastest IPC on the machine — often by an order of magnitude — and the only one where you are responsible for correctness.</p>
+
+<h3>4.1 &nbsp;<code>mmap()</code>, the one system call behind it all</h3>
+<div class="code">
+<div class="code-hd"><span>signature</span><button class="copy">copy</button></div>
+<pre>void *mmap(void *addr, size_t len, int prot, int flags, int fd, off_t offset);</pre>
+</div>
+<div class="tw">
+<table>
+<thead><tr><th>Argument</th><th>Meaning in practice</th></tr></thead>
+<tbody>
+<tr><td><code>addr</code></td><td><code>NULL</code> — let the kernel choose. Almost always what you want.</td></tr>
+<tr><td><code>len</code></td><td>bytes to map; rounded up to a page</td></tr>
+<tr><td><code>prot</code></td><td><code>PROT_READ</code>, <code>PROT_WRITE</code>, <code>PROT_EXEC</code>, or <code>PROT_NONE</code></td></tr>
+<tr><td><code>flags</code></td><td><code>MAP_SHARED</code> (visible to others, written back) vs <code>MAP_PRIVATE</code> (copy-on-write, your changes stay yours); <code>MAP_ANONYMOUS</code> (no file, just RAM); <code>MAP_FIXED</code> (dangerous)</td></tr>
+<tr><td><code>fd</code></td><td>file or shared-memory object to map; <code>-1</code> with <code>MAP_ANONYMOUS</code></td></tr>
+<tr><td><code>offset</code></td><td>must be a multiple of the page size</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Three uses, same call:</p>
+<ol>
+<li><strong>Load a file</strong> — map a text file and read it as a <code>char *</code>; the kernel pages it in on demand, and the page cache is shared by everyone. No <code>read()</code> loop.</li>
+<li><strong>Replace <code>malloc</code> for large allocations</strong> — <code>mmap(NULL, n, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)</code> is what glibc itself does above a threshold.</li>
+<li><strong>Share memory between processes</strong> — the interesting case here: map the same file or shm object with <code>MAP_SHARED</code> in both.</li>
+</ol>
+
+<h3>4.2 &nbsp;The POSIX recipe</h3>
+<div class="code">
+<div class="code-hd"><span>lifecycle</span><button class="copy">copy</button></div>
+<pre>writer                                    reader
+------                                    ------
+fd = shm_open("/demo", O_CREAT|O_RDWR, 0600)
+ftruncate(fd, size)                       /* size must be set once */
+p = mmap(NULL, size, PROT_READ|PROT_WRITE,  MAP_SHARED, fd, 0)
+close(fd)                                 /* mapping keeps it alive  */
+                                          fd = shm_open("/demo", O_RDWR, 0)
+                                          p = mmap(..., MAP_SHARED, fd, 0)
+                                          close(fd)
+store into p -&gt; instantly visible in the other process
+munmap(p, size)                           munmap(p, size)
+shm_unlink("/demo")                       /* remove the name, once  */</pre>
+</div>
+
+<p><code>shm_open</code> is <em>not</em> a system call; it is a library wrapper that opens a file under <code>/dev/shm</code> (a tmpfs mount). That is why names begin with <code>/</code> and why <code>ls -l /dev/shm</code> shows your objects. <code>ftruncate</code> sets the size — mapping a zero-length object and then touching it raises <code>SIGBUS</code>, a genuinely confusing crash. And <code>shm_unlink</code> removes the name but leaves the pages alive for anyone already mapped, exactly like unlinking a regular file.</p>
+
+<div class="box warn">
+  <span class="lbl">SIGBUS on first touch</span>
+  <p>If you map N bytes but the object is shorter, the pages beyond the end have no backing store. Reading them gives <code>SIGBUS</code>, not a friendly error. Always <code>ftruncate</code> to at least the size you map, and check its return value.</p>
+</div>
+
+<h3>4.3 &nbsp;A writer and a reader</h3>
+<p>The hard part is not mapping, it is deciding <em>when</em> the data is valid. This example uses a single flag with acquire/release atomics. It is correct for one writer and one reader <em>if</em> the payload is small enough to be written before the flag is published — the general problem needs a semaphore, a mutex in shared memory, or a seqlock.</p>
+
+<div class="code">
+<div class="code-hd"><span>examples/shm_write.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;sys/mman.h&gt;
+#include &lt;sys/stat.h&gt;
+
+struct shared {
+    int  ready;          /* 1 = text holds a fresh message */
+    char text[256];
+};
+
+int main(void)
+{
+    int fd = shm_open("/demo_shm", O_CREAT | O_RDWR, 0600);
+    if (fd &lt; 0) { perror("shm_open"); exit(1); }
+    if (ftruncate(fd, sizeof(struct shared)) &lt; 0) { perror("ftruncate"); exit(1); }
+
+    struct shared *s = mmap(NULL, sizeof *s, PROT_READ | PROT_WRITE,
+                            MAP_SHARED, fd, 0);
+    if (s == MAP_FAILED) { perror("mmap"); exit(1); }
+    close(fd);
+
+    for (int i = 0; i &lt; 20; i++) {
+        while (__atomic_load_n(&amp;s-&gt;ready, __ATOMIC_ACQUIRE))
+            usleep(1000);                       /* wait until reader took the last one */
+
+        snprintf(s-&gt;text, sizeof s-&gt;text, "update number %d", i);
+        __atomic_store_n(&amp;s-&gt;ready, 1, __ATOMIC_RELEASE);
+        printf("published: %s\n", s-&gt;text);
+        sleep(1);
+    }
+
+    munmap(s, sizeof *s);
+    shm_unlink("/demo_shm");
+    return 0;
+}</pre>
+</div>
+
+<div class="code">
+<div class="code-hd"><span>examples/shm_read.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;sys/mman.h&gt;
+
+struct shared {
+    int  ready;
+    char text[256];
+};
+
+int main(void)
+{
+    int fd = shm_open("/demo_shm", O_RDWR, 0600);
+    if (fd &lt; 0) { perror("shm_open"); exit(1); }
+
+    struct shared *s = mmap(NULL, sizeof *s, PROT_READ | PROT_WRITE,
+                            MAP_SHARED, fd, 0);
+    if (s == MAP_FAILED) { perror("mmap"); exit(1); }
+    close(fd);
+
+    for (;;) {
+        if (__atomic_load_n(&amp;s-&gt;ready, __ATOMIC_ACQUIRE)) {
+            printf("read: %s\n", s-&gt;text);
+            if (strstr(s-&gt;text, "19")) break;
+            __atomic_store_n(&amp;s-&gt;ready, 0, __ATOMIC_RELEASE);
+        } else {
+            usleep(1000);
+        }
+    }
+
+    munmap(s, sizeof *s);
+    return 0;
+}</pre>
+</div>
+
+<div class="box warn">
+  <span class="lbl">A flag is not synchronisation</span>
+  <p>The busy-wait above burns CPU and, more importantly, a single flag cannot protect a payload larger than an atomic store against a reader that starts mid-update. Do not copy this pattern into production. The grown-up options are: a POSIX semaphore (<code>sem_open</code>/<code>sem_wait</code>), a <code>pthread_mutex_t</code> created with <code>PTHREAD_PROCESS_SHARED</code> inside the mapping, a pipe/eventfd as a wake-up channel, or a seqlock with a sequence counter and retry. Notice the pattern this course ends up with: <em>shared memory carries the data, a cheap channel carries the notification</em>.</p>
+</div>
+
+<h3>4.4 &nbsp;What shared memory is good at — and bad at</h3>
+<div class="cards">
+  <div class="card"><h4>Good</h4><p>Large payloads read by many processes: a routing table, a frame buffer, market data, a metrics snapshot. One writer, many readers, updates far apart in time.</p></div>
+  <div class="card"><h4>Bad</h4><p>Request/response with small messages (a copy is cheaper than the machinery), anything needing discovery or queueing (build it yourself), and untrusted peers (a bug in one process corrupts everyone's view).</p></div>
+</div>
+
+<h4>Design rules that keep it honest</h4>
+<ul>
+<li>Fix the layout with a <code>struct</code> shared by both sides via a header file, but never assume the same <em>pointers</em> — store offsets from the base of the mapping.</li>
+<li>Give the struct a version field and a size field. It will outlive the binary that wrote it, and leftovers in <code>/dev/shm</code> are the classic "works on my machine" bug.</li>
+<li>Use <code>msync(p, len, MS_SYNC)</code> only when durability to disk matters (file-backed mappings). RAM-to-RAM sharing needs no flush.</li>
+<li>Unlink when the creator is done; otherwise every test run leaks a segment labelled with someone else's name.</li>
+</ul>
+<hr>
+
+<h2 id="signals">5 &nbsp;Signals</h2>
+
+<p>A signal is a tiny asynchronous notification delivered by the kernel to a process: one integer, no payload (with an exception for realtime signals). Signals interrupt whatever the process was doing, run a handler if one is installed, and then resume — or terminate the process. They are the lowest-bandwidth IPC there is, and they are everywhere: <kbd>Ctrl</kbd>+<kbd>C</kbd>, a child exiting, a broken pipe, a segmentation fault.</p>
+
+<h3>5.1 &nbsp;The signals you meet daily</h3>
+<div class="tw">
+<table>
+<thead><tr><th>Signal</th><th>Default action</th><th>Typical cause / use</th><th>Catchable</th></tr></thead>
+<tbody>
+<tr><td><code>SIGINT</code></td><td>terminate</td><td>Ctrl-C from the terminal</td><td>yes</td></tr>
+<tr><td><code>SIGTERM</code></td><td>terminate</td><td>polite shutdown request (<code>kill</code>, <code>systemctl stop</code>)</td><td>yes</td></tr>
+<tr><td><code>SIGKILL</code></td><td>terminate</td><td>forced kill; cannot be caught, blocked or ignored</td><td><b>no</b></td></tr>
+<tr><td><code>SIGQUIT</code></td><td>terminate + core</td><td>Ctrl-\ ; also the JVM's thread dump</td><td>yes</td></tr>
+<tr><td><code>SIGSTOP</code> / <code>SIGCONT</code></td><td>stop / continue</td><td>job control</td><td><b>no</b> / yes</td></tr>
+<tr><td><code>SIGSEGV</code>, <code>SIGBUS</code>, <code>SIGFPE</code>, <code>SIGILL</code></td><td>terminate + core</td><td>bad memory access, misaligned/short mapping, division by zero, illegal instruction</td><td>yes (rarely wise)</td></tr>
+<tr><td><code>SIGPIPE</code></td><td>terminate</td><td>writing to a pipe/socket whose reader has gone</td><td>yes</td></tr>
+<tr><td><code>SIGCHLD</code></td><td>ignore</td><td>a child stopped or exited — pair with <code>waitpid()</code></td><td>yes</td></tr>
+<tr><td><code>SIGALRM</code></td><td>terminate</td><td><code>alarm()</code>, <code>setitimer()</code></td><td>yes</td></tr>
+<tr><td><code>SIGUSR1</code>, <code>SIGUSR2</code></td><td>terminate</td><td>free for application use</td><td>yes</td></tr>
+<tr><td><code>SIGHUP</code></td><td>terminate</td><td>terminal closed; traditionally "reload config" for daemons</td><td>yes</td></tr>
+<tr><td><code>SIGWINCH</code></td><td>ignore</td><td>terminal window resized</td><td>yes</td></tr>
+</tbody>
+</table>
+</div>
+<p class="small">Full list: <code>man 7 signal</code>. Number them from 1, and don't hard-code numbers in portable code — use the macros.</p>
+
+<h3>5.2 &nbsp;Dispositions: default, ignore, catch</h3>
+<p>Every signal has a per-process <em>disposition</em>. <code>SIG_DFL</code> means the default in the table; <code>SIG_IGN</code> discards it; or you supply a function. The old <code>signal()</code> is ambiguous about semantics (does the handler stay installed? does a syscall restart?), so use <code>sigaction()</code>.</p>
+
+<div class="code">
+<div class="code-hd"><span>examples/sig_catch.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;errno.h&gt;
+
+static volatile sig_atomic_t stop = 0;
+
+static void on_term(int sig)
+{
+    (void)sig;
+    stop = 1;                 /* the ONLY kind of thing to do here */
+}
+
+int main(void)
+{
+    struct sigaction sa;
+    sa.sa_handler = on_term;
+    sigemptyset(&amp;sa.sa_mask);       /* signals to block while handling */
+    sa.sa_flags = 0;                /* no SA_RESTART: interrupt syscalls */
+
+    if (sigaction(SIGINT, &amp;sa, NULL) &lt; 0 ||
+        sigaction(SIGTERM, &amp;sa, NULL) &lt; 0) {
+        perror("sigaction");
+        exit(1);
+    }
+
+    printf("pid %d: waiting (try Ctrl-C, or kill %d)\n", getpid(), getpid());
+    while (!stop) {
+        pause();                    /* sleep until ANY signal arrives */
+    }
+    printf("\nshutting down cleanly\n");
+    return 0;
+}</pre>
+</div>
+
+<h3>5.3 &nbsp;Sending signals</h3>
+<table>
+<thead><tr><th>Call</th><th>Sends to</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>kill(pid, sig)</code></td><td>one process; <code>0</code> tests whether it exists; negative pid = process group</td><td>permission checked against uid; <code>ESRCH</code>, <code>EPERM</code></td></tr>
+<tr><td><code>raise(sig)</code></td><td>yourself</td><td><code>tgkill</code> under the hood</td></tr>
+<tr><td><code>alarm(sec)</code>, <code>setitimer()</code></td><td>yourself, later</td><td>crude timeouts; <code>timer_create</code> is the modern API</td></tr>
+<tr><td><code>sigqueue(pid, sig, value)</code></td><td>one process, with a payload</td><td>realtime signals queue; standard ones coalesce</td></tr>
+<tr><td><code>pthread_kill(thread, sig)</code></td><td>one thread</td><td>the only portable way to direct a signal at a thread</td></tr>
+</tbody>
+</table>
+
+<p>Standard signals do <strong>not</strong> queue: send <code>SIGUSR1</code> five times while it is blocked and the process sees it once. If the count matters, use a realtime signal (<code>SIGRTMIN</code>…<code>SIGRTMAX</code>) with <code>sigqueue</code>, or a counter in shared memory — or, more often, don't use signals for counting at all.</p>
+
+<h3>5.4 &nbsp;The rules that make handlers safe</h3>
+<p>A handler runs asynchronously, on top of whatever the process was doing. It can arrive in the middle of <code>malloc</code>, in the middle of <code>printf</code>, in the middle of updating your own data structure. Only a small set of functions is <strong>async-signal-safe</strong> (see <code>man 7 signal-safety</code>) — <code>write</code>, <code>read</code>, <code>_exit</code>, <code>kill</code>, and a few more. <code>printf</code>, <code>malloc</code>, <code>syslog</code> and most library calls are <em>not</em>.</p>
+
+<div class="box warn">
+  <span class="lbl">The golden rules</span>
+  <ul>
+  <li>Set a <code>volatile sig_atomic_t</code> flag, or <code>write()</code> one byte to a pipe. Do nothing else.</li>
+  <li>Never call <code>printf</code>/<code>malloc</code>/<code>free</code> in a handler. A deadlock inside the allocator is not a fun afternoon.</li>
+  <li>Block the signals you are handling (<code>sa_mask</code>) so a second one doesn't re-enter mid-handler.</li>
+  <li><code>errno</code> is not preserved across a handler — save and restore it if your handler touches syscalls.</li>
+  <li>If a syscall fails with <code>EINTR</code>, retry it. <code>SA_RESTART</code> makes many syscalls restart automatically, but not all (notably <code>select</code>/<code>poll</code>, <code>nanosleep</code>, and <code>read</code> on a terminal).</li>
+  </ul>
+</div>
+
+<p><strong>Blocked vs. ignored</strong> matter too: a blocked signal stays <em>pending</em> and is delivered when unblocked; an ignored signal is discarded forever. <code>sigprocmask</code> sets the mask, <code>sigpending</code> inspects pending ones, and <code>sigsuspend</code> atomically unblocks and sleeps — the correct way to avoid the race between "check flag" and "go to sleep".</p>
+
+<h3>5.5 &nbsp;Making signals play nicely with an event loop</h3>
+<p>Two idioms dominate. The classic <strong>self-pipe trick</strong>: a handler <code>write()</code>s one byte into a pipe; <code>select()</code> watches the read end; the main loop wakes up in normal context and does the real work. The modern Linux answer is <strong><code>signalfd()</code></strong>: block the signals and wrap them in a file descriptor you can add to <code>poll()</code> alongside your sockets. They turn an asynchronous interruption into an ordinary readable event.</p>
+
+<div class="code">
+<div class="code-hd"><span>signalfd sketch</span><button class="copy">copy</button></div>
+<pre>sigset_t mask;
+sigemptyset(&amp;mask);
+sigaddset(&amp;mask, SIGINT);
+sigaddset(&amp;mask, SIGTERM);
+sigprocmask(SIG_BLOCK, &amp;mask, NULL);      /* block first, then wrap */
+
+int sfd = signalfd(-1, &amp;mask, SFD_NONBLOCK | SFD_CLOEXEC);
+
+struct pollfd pfd[2] = {
+    { .fd = sfd,      .events = POLLIN },
+    { .fd = listen_fd, .events = POLLIN },
+};
+
+while (poll(pfd, 2, -1) &gt; 0) {
+    if (pfd[0].revents &amp; POLLIN) {
+        struct signalfd_siginfo si;
+        read(sfd, &amp;si, sizeof si);
+        if (si.ssi_signo == SIGTERM) break;    /* clean shutdown */
+    }
+    /* ... normal socket handling ... */
+}</pre>
+</div>
+
+<h3>5.6 &nbsp;Where signals fit as IPC</h3>
+<p>Signals are the right tool for <em>control</em>, not for <em>content</em>: "stop", "reload", "your child died", "the alarm fired". Because they carry no data (and queue poorly), a common production pattern is: shared memory holds the data, a Unix socket or pipe carries the commands, and a signal is the doorbell for things that only need a nudge. If you find yourself encoding a message number in <code>SIGUSR1</code> vs <code>SIGUSR2</code>, you want a socket.</p>
+
+<hr>
+
+<h2 id="pipes">6 &nbsp;Pipes &amp; FIFOs (the sixth mechanism)</h2>
+
+<p>The course does not spend a section on pipes, but every Linux programmer uses them, and they are the clearest introduction to stream semantics.</p>
+
+<pre><code>int fds[2];
+pipe(fds);              /* fds[0] = read end, fds[1] = write end */
+
+/* after fork(), parent keeps one end, child the other, and both close
+   the ends they don't need — otherwise EOF never arrives            */</code></pre>
+
+<ul>
+<li><strong>Anonymous pipe</strong> — exists only between related processes (created before <code>fork()</code>, or inherited). Byte stream, no boundaries, kernel buffer typically 64&nbsp;KiB.</li>
+<li><strong>FIFO / named pipe</strong> — <code>mkfifo("/tmp/x", 0600)</code>; unrelated processes can open the same path. Same stream semantics, plus a name in the filesystem.</li>
+<li><strong>Atomicity</strong> — writes of ≤ <code>PIPE_BUF</code> (4096) bytes are atomic; larger writes can interleave with other writers.</li>
+<li><strong>EOF</strong> — reading returns 0 only when <em>all</em> write ends are closed. A forgotten duplicate (often inherited by a child) is the classic "my reader never terminates".</li>
+<li><strong>SIGPIPE</strong> — writing with no readers kills you by default; ignore it and handle <code>EPIPE</code> for a friendlier error. Shell tools do this to exit quietly in <code>head</code>-terminated pipelines.</li>
+<li><strong>Shell plumbing</strong> — <code>cmd1 | cmd2</code> is exactly this, and <code>popen()</code> wraps it. This is why Unix tools compose: the pipe is the API.</li>
+</ul>
+
+<p>When to choose: producer/consumer of a byte stream between a parent and child, or a shell pipeline. When not to: separate lifetimes, multiple readers, or any need for message boundaries — that is what sockets and queues are for.</p>
+
+<hr>
+
+<h2 id="tcp">7 &nbsp;TCP/IP sockets</h2>
+
+<p>Take everything from the Unix-domain-socket section — socket, bind, listen, accept, connect, read/write, select — and change the address family. That is 90% of network programming. The remaining 10% is where the interesting bugs live, because now the other end is a real network: unreliable, slow, reordering, and speaking a different byte order.</p>
+
+<h3>7.1 &nbsp;Addresses</h3>
+<div class="code">
+<div class="code-hd"><span>the structures</span><button class="copy">copy</button></div>
+<pre>struct sockaddr_in {              /* IPv4 */
+    sa_family_t    sin_family;    /* AF_INET                       */
+    in_port_t      sin_port;      /* NETWORK byte order (htons)    */
+    struct in_addr sin_addr;      /* NETWORK byte order (inet_pton) */
+    /* padding */
+};
+
+/* the modern, IPv4+IPv6 way: */
+struct addrinfo hints = { .ai_family = AF_UNSPEC,
+                          .ai_socktype = SOCK_STREAM };
+struct addrinfo *res;
+getaddrinfo("example.com", "2000", &amp;hints, &amp;res);   /* then freeaddrinfo */</pre>
+</div>
+
+<p><strong>Byte order</strong> is the first trap: x86 is little-endian, the network is big-endian. Ports and addresses in <code>sockaddr_in</code> must go through <code>htons</code>/<code>htonl</code> on the way in and <code>ntohs</code>/<code>ntohl</code> on the way out. Plain data you send yourself is <em>your</em> problem — define an encoding (commonly big-endian, or the fixed-width types from <code>&lt;stdint.h&gt;</code>) and stick to it.</p>
+
+<h3>7.2 &nbsp;Server and client, side by side</h3>
+<div class="tw">
+<table>
+<thead><tr><th>#</th><th>Server</th><th>Client</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>socket(AF_INET, SOCK_STREAM, 0)</code></td><td><code>socket(...)</code></td></tr>
+<tr><td>2</td><td><code>setsockopt(SO_REUSEADDR)</code> — survive restarts</td><td>—</td></tr>
+<tr><td>3</td><td><code>bind()</code> to <code>INADDR_ANY:port</code></td><td>—</td></tr>
+<tr><td>4</td><td><code>listen(fd, backlog)</code></td><td>—</td></tr>
+<tr><td>5</td><td><code>select()</code> / <code>poll()</code></td><td><code>connect()</code></td></tr>
+<tr><td>6</td><td><code>accept()</code> → per-client fd</td><td>—</td></tr>
+<tr><td>7</td><td><code>read()</code> request, <code>write()</code> reply</td><td><code>write()</code> request, <code>read()</code> reply</td></tr>
+<tr><td>8</td><td><code>close(client fd)</code> when the peer is done</td><td><code>close()</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><code>SO_REUSEADDR</code> deserves a paragraph: after a server exits, its port sits in <code>TIME_WAIT</code> for a couple of minutes. Without the option, restarting immediately fails with <code>EADDRINUSE</code>, which looks like "the port is still taken" and sends people hunting for stray processes. Set it. (<code>SO_REUSEPORT</code> is a different, more advanced load-balancing knob.)</p>
+
+<h3>7.3 &nbsp;Framing: TCP is a byte stream</h3>
+<p>A single <code>write()</code> of 100 bytes may be delivered as 100, 60+40, or 1+99 bytes. There are no message boundaries. Every TCP protocol therefore defines a framing rule. The three common ones:</p>
+<ol>
+<li><strong>Fixed size</strong> — every message is the same <code>struct</code>. Simplest, used in this course. Fine when all payloads are uniform.</li>
+<li><strong>Length prefix</strong> — send a 4-byte length, then that many bytes. General and robust; the receiver loops until it has the whole body.</li>
+<li><strong>Delimiter</strong> — newline (SMTP, Redis inline, HTTP/1 headers) or NUL. Easy, but the payload must escape the delimiter.</li>
+</ol>
+
+<div class="code">
+<div class="code-hd"><span>read exactly N bytes</span><button class="copy">copy</button></div>
+<pre>ssize_t read_full(int fd, void *buf, size_t n)
+{
+    size_t got = 0;
+    while (got &lt; n) {
+        ssize_t r = read(fd, (char *)buf + got, n - got);
+        if (r == 0)  return got;            /* EOF before we were done  */
+        if (r &lt; 0) { if (errno == EINTR) continue; return -1; }
+        got += r;
+    }
+    return (ssize_t)got;
+}</pre>
+</div>
+
+<p>And on the writing side, <code>write()</code> can accept fewer bytes than you gave it too — on a blocking socket it usually won't, but if you set <code>O_NONBLOCK</code> for multiplexing, you must queue the remainder and wait for writability.</p>
+
+<h3>7.4 &nbsp;Multiplexed TCP server</h3>
+<p>The same state machine as before, with a network address. The only new detail is the <code>socklen_t</code> for <code>accept</code>'s peer address — kept <code>NULL</code> here.</p>
+
+<div class="code">
+<div class="code-hd"><span>examples/tcp_server.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;errno.h&gt;
+#include &lt;arpa/inet.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;netinet/in.h&gt;
+#include &lt;sys/select.h&gt;
+
+#define PORT        20000
+#define MAX_CLIENTS 64
+
+int main(void)
+{
+    int lfd = socket(AF_INET, SOCK_STREAM, 0);
+    if (lfd &lt; 0) { perror("socket"); exit(1); }
+
+    int one = 1;
+    setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &amp;one, sizeof one);
+
+    struct sockaddr_in addr;
+    memset(&amp;addr, 0, sizeof addr);
+    addr.sin_family      = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_port        = htons(PORT);
+
+    if (bind(lfd, (struct sockaddr *)&amp;addr, sizeof addr) &lt; 0) { perror("bind"); exit(1); }
+    if (listen(lfd, 16) &lt; 0) { perror("listen"); exit(1); }
+    printf("listening on port %d\n", PORT);
+
+    int cfd[MAX_CLIENTS];
+    for (int i = 0; i &lt; MAX_CLIENTS; i++) cfd[i] = -1;
+
+    for (;;) {
+        fd_set rset;
+        FD_ZERO(&amp;rset);
+        FD_SET(lfd, &amp;rset);
+        int maxfd = lfd;
+
+        for (int i = 0; i &lt; MAX_CLIENTS; i++)
+            if (cfd[i] &gt;= 0) { FD_SET(cfd[i], &amp;rset); if (cfd[i] &gt; maxfd) maxfd = cfd[i]; }
+
+        if (select(maxfd + 1, &amp;rset, NULL, NULL, NULL) &lt; 0) {
+            if (errno == EINTR) continue;
+            perror("select");
+            break;
+        }
+
+        if (FD_ISSET(lfd, &amp;rset)) {
+            struct sockaddr_in peer;
+            socklen_t plen = sizeof peer;
+            int fd = accept(lfd, (struct sockaddr *)&amp;peer, &amp;plen);
+            if (fd &gt;= 0) {
+                printf("client %s:%d\n", inet_ntoa(peer.sin_addr), ntohs(peer.sin_port));
+                int i = 0;
+                while (i &lt; MAX_CLIENTS &amp;&amp; cfd[i] &gt;= 0) i++;
+                if (i == MAX_CLIENTS) close(fd);
+                else cfd[i] = fd;
+            }
+        }
+
+        for (int i = 0; i &lt; MAX_CLIENTS; i++) {
+            if (cfd[i] &lt; 0 || !FD_ISSET(cfd[i], &amp;rset)) continue;
+
+            int pair[2];
+            ssize_t n = read(cfd[i], pair, sizeof pair);
+            if (n == 0) { close(cfd[i]); cfd[i] = -1; continue; }
+            if (n != (ssize_t)sizeof pair) continue;
+
+            int total = pair[0] + pair[1];
+            write(cfd[i], &amp;total, sizeof total);
+
+            if (pair[0] == 0 &amp;&amp; pair[1] == 0) { close(cfd[i]); cfd[i] = -1; }
+        }
+    }
+    close(lfd);
+    return 0;
+}</pre>
+</div>
+
+<div class="code">
+<div class="code-hd"><span>examples/tcp_client.c</span><button class="copy">copy</button></div>
+<pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;arpa/inet.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;netinet/in.h&gt;
+
+#define PORT "20000"
+#define HOST "127.0.0.1"
+
+int main(void)
+{
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd &lt; 0) { perror("socket"); exit(1); }
+
+    struct sockaddr_in addr;
+    memset(&amp;addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port   = htons(atoi(PORT));
+    if (inet_pton(AF_INET, HOST, &amp;addr.sin_addr) != 1) { perror("inet_pton"); exit(1); }
+
+    if (connect(fd, (struct sockaddr *)&amp;addr, sizeof addr) &lt; 0) {
+        perror("connect");
+        exit(1);
+    }
+
+    int pair[2];
+    while (printf("two ints: "), fflush(stdout), scanf("%d %d", &amp;pair[0], &amp;pair[1]) == 2) {
+        if (write(fd, pair, sizeof pair) != sizeof pair) { perror("write"); break; }
+
+        int total;
+        if (read(fd, &amp;total, sizeof total) != sizeof total) break;
+        printf("sum = %d\n", total);
+
+        if (pair[0] == 0 &amp;&amp; pair[1] == 0) break;
+    }
+    close(fd);
+    return 0;
+}</pre>
+</div>
+
+<h3>7.5 &nbsp;UDP in one paragraph</h3>
+<p><code>SOCK_DGRAM</code> is connectionless: <code>sendto(fd, buf, len, 0, &amp;addr, sizeof addr)</code> and <code>recvfrom()</code>. Each datagram arrives whole or not at all, may be duplicated, reordered or lost, and the receiver needs its own <code>bind()</code>ed port to answer. There is no accept and no connection table, which makes a UDP server trivially multiplexable — one socket serves everyone, and the sender's address comes back in <code>recvfrom</code>. Use it for short control messages, discovery, and the forwarding hops in the ring project; use TCP whenever "all the data must arrive, in order".</p>
+
+<hr>
+
+<h2 id="multi">8 &nbsp;Multiplexing across different IPC types</h2>
+
+<p>Here is where the course's pieces click together. Because Unix sockets, TCP sockets, UDP sockets, pipes and (on Linux) POSIX queues are all file descriptors, <em>one</em> <code>poll()</code> can wait on all of them. Add <code>signalfd()</code> and <code>eventfd()</code> and even signals and simple notifications join the same set.</p>
+
+<div class="code">
+<div class="code-hd"><span>one loop, many transport types</span><button class="copy">copy</button></div>
+<pre>struct pollfd pfd[1 + 1 + 1 + 1];
+pfd[0] = (struct pollfd){ .fd = tcp_listen_fd, .events = POLLIN };
+pfd[1] = (struct pollfd){ .fd = udp_fd,        .events = POLLIN };
+pfd[2] = (struct pollfd){ .fd = uds_listen_fd, .events = POLLIN };
+pfd[3] = (struct pollfd){ .fd = mqd_t,          .events = POLLIN };  /* Linux/glibc */
+
+for (;;) {
+    if (poll(pfd, 4, -1) &lt; 0) continue;         /* EINTR */
+
+    if (pfd[1].revents &amp; POLLIN) {
+        struct sockaddr_in from;
+        socklen_t fl = sizeof from;
+        char buf[512];
+        ssize_t n = recvfrom(udp_fd, buf, sizeof buf, 0,
+                             (struct sockaddr *)&amp;from, &amp;fl);
+        /* handle one datagram, reply with sendto(fd, ..., &amp;from, fl) */
+    }
+    if (pfd[3].revents &amp; POLLIN) {
+        char msg[256]; unsigned prio;
+        mq_receive(mqd_t, msg, sizeof msg, &amp;prio);
+        /* handle one queue message */
+    }
+    /* ... the rest ... */
+}</pre>
+</div>
+
+<p>This is the architecture of real daemons: a single-threaded event loop over heterogeneous endpoints. It is simple to reason about (no locks), and it scales to thousands of descriptors with <code>epoll</code>. The price is that <em>no handler may block</em> — a slow disk read or a <code>sleep</code> stalls every other client. Anything that can block either moves to a separate thread or becomes non-blocking work in the loop.</p>
+
+<div class="box tip">
+  <span class="lbl">Design takeaway</span>
+  <p>Pick the transport per job, but unify the waiting: shared memory for the bulk data, a socket or queue for the messages, one event loop to drive them all. That combination — fast path plus control path — is the pattern the course's project builds step by step.</p>
+</div>
+
+<hr>
+
+<h2 id="choose">9 &nbsp;Choosing a mechanism</h2>
+
+<div class="tw">
+<table>
+<thead><tr>
+<th></th><th>Unix socket</th><th>Msg queue</th><th>Shared memory</th><th>Signal</th><th>Pipe/FIFO</th><th>TCP/UDP</th>
+</tr></thead>
+<tbody>
+<tr><td><b>Carries data</b></td><td>stream or datagram</td><td>records + priority</td><td>raw bytes</td><td>a number</td><td>stream</td><td>stream / datagram</td></tr>
+<tr><td><b>Boundaries</b></td><td>stream: no; dgram: yes</td><td>yes</td><td>none (you define)</td><td>n/a</td><td>no</td><td>stream: no; dgram: yes</td></tr>
+<tr><td><b>Copying</b></td><td>yes (kernel)</td><td>yes (kernel)</td><td><b>none</b></td><td>none</td><td>yes</td><td>yes</td></tr>
+<tr><td><b>Speed</b></td><td>very fast</td><td>fast</td><td><b>fastest</b></td><td>fastest, tiny</td><td>fast</td><td>loopback: fast; LAN: ms</td></tr>
+<tr><td><b>Multiple peers</b></td><td>yes, per connection</td><td>many→one, priority</td><td>yes, needs sync</td><td>no</td><td>one-to-one</td><td>yes</td></tr>
+<tr><td><b>Across machines</b></td><td>no</td><td>no</td><td>no</td><td>no</td><td>no</td><td><b>yes</b></td></tr>
+<tr><td><b>Persistence</b></td><td>path survives process</td><td>name survives process</td><td>name survives process</td><td>none</td><td>FIFO path survives</td><td>none</td></tr>
+<tr><td><b>Discovery / auth</b></td><td>path perms, peer creds</td><td>queue perms</td><td>shm perms</td><td>uid check</td><td>path perms</td><td>network + TLS</td></tr>
+<tr><td><b>Complexity</b></td><td>medium</td><td>low</td><td><b>high</b> (sync)</td><td>low API, high subtlety</td><td>low</td><td>medium</td></tr>
+<tr><td><b>Typical use</b></td><td>local services, ssh-agent, Docker</td><td>task handoff, logging</td><td>tables, framebuffers, metrics</td><td>stop/reload/child died</td><td>shell pipelines</td><td>anything distributed</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>A short decision procedure</h3>
+<ol>
+<li><strong>Must it cross machines?</strong> Then TCP or UDP (and think about framing, timeouts, retries). Nothing else is on the table.</li>
+<li><strong>Is the payload large, or read far more often than written?</strong> Shared memory for the data, plus a small channel for "it changed".</li>
+<li><strong>Do you need messages with priorities, and a sender/receiver that need not run simultaneously?</strong> Message queue.</li>
+<li><strong>Is it a request/response conversation between local processes?</strong> Unix domain socket, stream mode. It gives you framing freedom, peer credentials and backpressure for free.</li>
+<li><strong>Is it just "wake up / stop / reload"?</strong> A signal — or better, the event loop's own notification channel (eventfd, signalfd, self-pipe).</li>
+<li><strong>Is it a one-shot producer into a consumer, especially a child process or a shell pipeline?</strong> Pipe or FIFO.</li>
+</ol>
+
+<p>Two more heuristics from experience:</p>
+<ul>
+<li><strong>Prefer the simplest thing that meets the requirement.</strong> A Unix socket plus a length prefix beats a hand-rolled shared-memory protocol in almost every "local service" case. Reach for shared memory when profiling says the copies hurt, not before.</li>
+<li><strong>Separate the data plane from the control plane.</strong> Bulk bytes in shared memory or a file; commands and notifications on a socket or queue. This is what makes the course's final project coherent.</li>
+</ul>
+
+<hr>
+
+<h2 id="project">10 &nbsp;The ring-memory project</h2>
+
+<p>The course builds one project that grows with each technique: a tiny distributed "transparent memory" over a ring of nodes, then a routing/ARP table synchroniser. The details differ between the two variants, but the design lessons are the same, and they are worth internalising because they are the shape of real systems.</p>
+
+<h3>10.1 &nbsp;The problem</h3>
+<p>You have N processes (nodes) on one machine or many. They collectively own a key→value store. Any node can receive a <code>PUT key value</code> or a <code>GET key</code> from a client and must find the node that owns that key, without a central directory.</p>
+
+<h3>10.2 &nbsp;The trick: consistent placement by hashing</h3>
+<pre><code>owner(key) = hash(key) % N</code></pre>
+<p>Every node knows N and can compute the owner locally. No lookup service, no broadcast, no agreement protocol. (Real systems use consistent hashing so that adding a node moves only 1/N of the keys; <code>key % N</code> is the teaching version, and the course uses it.)</p>
+
+<h3>10.3 &nbsp;Two transports, two jobs</h3>
+<ul>
+<li><strong>UDP</strong> for forwarding: small, fixed-size command messages ("PUT_FORWARD", "GET_FORWARD") that can hop node to node. Losing one is a nuisance, not a catastrophe; the client can retry.</li>
+<li><strong>TCP</strong> for payload: when the owner needs the value from the node that received the request, it opens a TCP connection and pulls the bytes. Reliable, ordered, and the heavy part is not repeated.</li>
+</ul>
+<p>That is the data-plane/control-plane split again, implemented with sockets.</p>
+
+<h3>10.4 &nbsp;A message layout</h3>
+<div class="code">
+<div class="code-hd"><span>one struct, a type tag, and the originator's address</span><button class="copy">copy</button></div>
+<pre>enum msg_type { PUT_FORWARD, GET_FORWARD, PUT_REPLY, GET_REPLY };
+
+struct ipc_msg {
+    uint32_t type;          /* enum, sent in a fixed byte order */
+    uint32_t key;
+    uint32_t value_len;
+    uint8_t  value[1024];
+    struct in_addr origin_ip;   /* who asked, so the owner can call back */
+    uint16_t origin_tcp_port;
+};</pre>
+</div>
+<p>Design notes that matter more than the code:</p>
+<ul>
+<li><strong>Never send a pointer</strong>, and never send a raw <code>struct</code> containing one.</li>
+<li>Pin the byte order (<code>htonl</code>) and the field widths (<code>uint32_t</code>), or the protocol silently breaks between machines.</li>
+<li>Carry the originator's address, because the reply path is not the request path in a ring forwarding scheme.</li>
+<li>Cap the value size and define behaviour when a message exceeds it.</li>
+</ul>
+
+<h3>10.5 &nbsp;The node loop</h3>
+<div class="code">
+<div class="code-hd"><span>one process per node, three sources of events</span><button class="copy">copy</button></div>
+<pre>setup:
+    TCP listen socket   (clients and peer callbacks)
+    UDP socket bound to this node's port (forwarded commands)
+    stdin                                                (local commands)
+
+loop with poll() over {tcp_listen, udp_fd, stdin, live tcp clients}:
+    stdin   -&gt; parse PUT/GET
+            -&gt; owner = key % N
+            -&gt; if owner == me: store or answer directly
+            -&gt; else: send PUT_FORWARD / GET_FORWARD to (owner_ip, owner_udp_port)
+
+    udp     -&gt; PUT_FORWARD: if owner == me, ask the originator over TCP for the
+                             value, store it, send PUT_REPLY
+               otherwise, forward one hop closer (or straight to the owner)
+
+    tcp     -&gt; GET_FORWARD/GET_REPLY: look up the key, send the value back
+               new client: accept and add to the poll set</pre>
+</div>
+
+<p>Deploy it by running the same binary N times, each with a distinct id and port, all on <code>127.0.0.1</code> — six terminals is enough to see forwarding, and the ring becomes a real distributed system the moment you spread the processes over two machines.</p>
+
+<h3>10.6 &nbsp;The table-synchronisation variant</h3>
+<p>The other project wires the techniques together in the pattern this page has been building towards: the authoritative routing table lives in <strong>shared memory</strong>; clients attach with <strong>Unix domain sockets</strong>; on a create/update/delete the manager writes the table and then <strong>signals</strong> or messages each client to refresh. A new client gets a full dump over its socket at connect time. Fast reads, explicit notifications, no polling — and each mechanism doing the one thing it is good at.</p>
+
+<div class="box tip">
+  <span class="lbl">Why this project is the point of the course</span>
+  <p>Individually, each API is a page of manual. Combined, they force the questions that real IPC design is made of: who owns the data, who may write it, how does a reader know it changed, what happens when a peer dies mid-operation, and how do you test it without a network lab. If you can explain your answers to those five questions, you have the course.</p>
+</div>
+
+<hr>
+
+<h2 id="cheat">11 &nbsp;Cheat sheet &amp; debugging</h2>
+
+<h3>11.1 &nbsp;Headers and calls by mechanism</h3>
+<div class="tw">
+<table>
+<thead><tr><th>Mechanism</th><th>Include</th><th>Calls</th></tr></thead>
+<tbody>
+<tr><td>Unix socket</td><td><code>&lt;sys/socket.h&gt; &lt;sys/un.h&gt;</code></td><td><code>socket bind listen accept connect read write close unlink</code></td></tr>
+<tr><td>TCP/UDP</td><td><code>&lt;sys/socket.h&gt; &lt;netinet/in.h&gt; &lt;arpa/inet.h&gt; &lt;netdb.h&gt;</code></td><td>same + <code>sendto recvfrom getaddrinfo setsockopt</code></td></tr>
+<tr><td>Multiplexing</td><td><code>&lt;sys/select.h&gt;</code> / <code>&lt;poll.h&gt;</code> / <code>&lt;sys/epoll.h&gt;</code></td><td><code>select poll epoll_create1 epoll_ctl epoll_wait</code></td></tr>
+<tr><td>POSIX queue</td><td><code>&lt;mqueue.h&gt; &lt;fcntl.h&gt;</code></td><td><code>mq_open mq_send mq_receive mq_close mq_unlink mq_notify</code></td></tr>
+<tr><td>Shared memory</td><td><code>&lt;sys/mman.h&gt; &lt;sys/stat.h&gt; &lt;fcntl.h&gt;</code></td><td><code>shm_open ftruncate mmap munmap msync shm_unlink</code></td></tr>
+<tr><td>Signals</td><td><code>&lt;signal.h&gt;</code></td><td><code>sigaction kill raise alarm sigprocmask sigsuspend signalfd</code></td></tr>
+<tr><td>Pipe</td><td><code>&lt;unistd.h&gt; &lt;sys/stat.h&gt;</code></td><td><code>pipe mkfifo popen pclose</code></td></tr>
+<tr><td>Semaphore</td><td><code>&lt;semaphore.h&gt;</code></td><td><code>sem_open sem_wait sem_post sem_close sem_unlink</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>11.2 &nbsp;Inspecting the system while your program runs</h3>
+<div class="code">
+<div class="code-hd"><span>shell</span><button class="copy">copy</button></div>
+<pre>ss -x -a                  # Unix domain sockets (abstract ones show as @name)
+ss -ltnp                  # listening TCP sockets, with pids
+ss -lunp                  # listening UDP sockets
+lsof -p &lt;pid&gt;             # every fd the process holds, and its type
+ls -l /proc/&lt;pid&gt;/fd      # same, lower level; sockets show as socket:[inode]
+
+ls -l /dev/shm            # shared memory objects
+ls -l /dev/mqueue         # POSIX message queues (cat one to see its attrs)
+cat /proc/sys/fs/mqueue/msg_max
+ipcs -q                   # System V queues, if you inherit old code
+ipcrm -q &lt;id&gt;             # ... and how to remove one
+
+strace -f -e trace=network,ipc,desc ./prog     # watch the syscalls
+strace -f -p &lt;pid&gt;                              # attach to a running process
+gdb -p &lt;pid&gt;                                    # or attach a debugger
+cat /proc/&lt;pid&gt;/status | grep -i sig            # pending / blocked signals</pre>
+</div>
+
+<h3>11.3 &nbsp;The failure modes worth memorising</h3>
+<div class="tw">
+<table>
+<thead><tr><th>Symptom</th><th>Likely cause</th></tr></thead>
+<tbody>
+<tr><td><code>bind: Address already in use</code></td><td>Stale socket file (unlink first), or a port in <code>TIME_WAIT</code> (set <code>SO_REUSEADDR</code>), or another process really owns it (<code>ss -ltnp</code>).</td></tr>
+<tr><td><code>connect: No such file or directory</code></td><td>The Unix socket path does not exist — server not running, wrong path, or it unlinked on exit.</td></tr>
+<tr><td><code>connect: Connection refused</code></td><td>TCP: nothing is listening on that port/host. Check the address, then <code>ss</code>.</td></tr>
+<tr><td>Server hangs after one client</td><td>Blocking accept/read loop with no multiplexing, or a blocking call inside the event loop.</td></tr>
+<tr><td>Reader never sees EOF</td><td>Some process still holds a duplicate of the write end (often inherited across <code>fork</code>).</td></tr>
+<tr><td>Crash with <code>SIGBUS</code> on a mapped pointer</td><td><code>ftruncate</code> was skipped or too small; the page has no backing store.</td></tr>
+<tr><td><code>mq_open: Invalid argument</code></td><td>Name lacks the leading <code>/</code>, has another one, or <code>mq_maxmsg</code>/<code>mq_msgsize</code> exceed the sysctl limits.</td></tr>
+<tr><td>Second run "works" but with old data</td><td>A named object from run 1 was never unlinked. Delete it and add cleanup to the program.</td></tr>
+<tr><td>Random corruption under load</td><td>Shared memory without proper synchronisation, or a handler that calls a non-async-safe function.</td></tr>
+<tr><td>Works locally, fails across hosts</td><td>Byte order, <code>struct</code> padding, or a pointer sent over the wire.</td></tr>
+<tr><td>Intermittent short reads</td><td>Assuming one <code>read()</code> equals one message. Use a framing rule and loop.</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="quiz">12 &nbsp;Self-check questions</h2>
+<p class="small">Answer out loud before opening each one. If you can explain the "why", the API details will follow.</p>
+
+<details><summary>1. Why can't process A just write into process B's memory?</summary>
+<p>Because each has its own virtual address space and the MMU translates addresses through a private page table; A's address 0x1000 and B's address 0x1000 are different physical frames. Only the kernel can install a mapping in another process's page table — which is precisely what shared memory does, with both processes' consent.</p></details>
+
+<details><summary>2. What is the difference between the fd returned by <code>socket()</code> and the one returned by <code>accept()</code>?</summary>
+<p>The first is the listening socket: it produces connections and cannot carry data. <code>accept()</code> creates a brand-new descriptor for one established connection; each client gets its own. Closing the listening socket does not close existing clients, and vice versa.</p></details>
+
+<details><summary>3. Why must you rebuild the <code>fd_set</code> before every <code>select()</code>?</summary>
+<p><code>select()</code> rewrites the set in place to report which descriptors are ready, destroying your input. It is both input and output. Also remember <code>maxfd + 1</code>, and that descriptors ≥ <code>FD_SETSIZE</code> (1024) are silently ignored.</p></details>
+
+<details><summary>4. A server with 2000 connections works in testing but stops answering in production. Where do you look?</summary>
+<p><code>select()</code>'s <code>FD_SETSIZE</code> limit of 1024. Descriptors above it are not monitored, so new clients are accepted but never serviced — or never accepted. Move to <code>poll()</code> or <code>epoll</code>.</p></details>
+
+<details><summary>5. When does a POSIX message queue actually get destroyed?</summary>
+<p>When its name has been removed with <code>mq_unlink()</code> <em>and</em> the last process holding it has called <code>mq_close()</code> (or exited). Until both happen the data remains in the kernel, visible in <code>/dev/mqueue</code>. The same reference-counting logic applies to unlinked files and shared memory.</p></details>
+
+<details><summary>6. A queue holds messages with priorities 1 and 9. In what order does the receiver get them?</summary>
+<p>All priority-9 messages first, oldest first among equals, then priority 1. It is a priority queue, not a strict FIFO. If ordering is essential, use one priority level.</p></details>
+
+<details><summary>7. Why is shared memory the fastest IPC, and what does that speed cost you?</summary>
+<p>No copying: the data is written once into physical RAM and both page tables point at it, whereas a pipe or socket copies through kernel buffers. The cost is that the kernel gives you no synchronisation and no message boundaries — you must prevent torn reads, decide who writes when, and build your own notification channel. It also breaks isolation: a bug in one process corrupts the shared state for all of them.</p></details>
+
+<details><summary>8. What happens if you <code>mmap</code> 4096 bytes of a shared-memory object that is 0 bytes long?</summary>
+<p>The mapping succeeds but there is no backing page; the first access raises <code>SIGBUS</code>. Always <code>ftruncate</code> the object to at least the mapped size before touching it.</p></details>
+
+<details><summary>9. Why is <code>printf</code> unsafe inside a signal handler?</summary>
+<p>It is not async-signal-safe: it may take locks, call <code>malloc</code>, or use buffered state that was mid-update when the signal arrived, producing deadlock or corruption. Set a <code>volatile sig_atomic_t</code> or <code>write()</code> a byte to a pipe and do the real work in the main loop.</p></details>
+
+<details><summary>10. What is the difference between blocking a signal and ignoring it?</summary>
+<p>Ignoring discards it permanently (<code>SIG_IGN</code>). Blocking holds it pending until you unblock, at which point it is delivered. The classic race — check a flag, then sleep, and the signal arrives in between — is solved by <code>sigsuspend</code>, which unblocks and sleeps atomically.</p></details>
+
+<details><summary>11. Why does a TCP server need <code>SO_REUSEADDR</code> to restart quickly?</summary>
+<p>Connections the server closed linger in <code>TIME_WAIT</code> so late packets are not mistaken for a new connection. Without the option, <code>bind()</code> refuses the port until that state expires. The option lets you bind despite it — safe for servers, because the old connection's 4-tuple is distinct.</p></details>
+
+<details><summary>12. Your TCP client sends a 1000-byte struct and the server reads 400 bytes. Is the network broken?</summary>
+<p>No. TCP is a byte stream with no message boundaries; the split can happen anywhere. The server must loop until it has a complete record, and the protocol must define how a record's length is known (fixed size, length prefix, or delimiter).</p></details>
+
+<details><summary>13. What is the difference between <code>MAP_SHARED</code> and <code>MAP_PRIVATE</code>?</summary>
+<p><code>MAP_SHARED</code>: writes go to the underlying object and are visible to every process that mapped it — the basis of shared memory. <code>MAP_PRIVATE</code>: writes are copy-on-write, private to your process, never visible elsewhere. Using <code>MAP_PRIVATE</code> is the number-one reason "my shared memory doesn't share".</p></details>
+
+<details><summary>14. Design it: 40 worker processes must read a 2 GB lookup table that a manager updates every few minutes, and every worker must notice the update. What do you build?</summary>
+<p>Map the table <code>MAP_SHARED</code> from a shared-memory object (no copies, fast reads, one writer). Have each worker connect a Unix domain socket to the manager; after an update the manager sends a short "generation N" message to each, and workers re-read the table. That is the course's table-synchronisation pattern: shared memory for the bulk data, cheap messages for the notification, one event loop per process to wait on both.</p></details>
+
+<details><summary>15. Which mechanism would you not use for a 5 MB image sent between two local processes, and why?</summary>
+<p>A pipe or a message queue: both copy the whole payload through kernel buffers and cap message sizes (queue entries are small by default). A Unix socket is workable but still copies. Shared memory (or a memory-mapped file) plus a small notification is the right shape.</p></details>
+
+<hr>
+
+<h2 id="refs">Where to go next</h2>
+<ul>
+<li><strong>Primary sources.</strong> <code>man 2 intro</code>, <code>man 7 unix</code>, <code>man 7 socket</code>, <code>man 7 mq_overview</code>, <code>man 7 shm_overview</code>, <code>man 7 signal</code>, <code>man 7 signal-safety</code>, <code>man 7 pipe</code>, <code>man 7 tcp</code>, <code>man 2 select</code>, <code>man 7 epoll</code>. The kernel documentation under <code>Documentation/</code> in the Linux source is unusually readable for the IPC subsystems.</li>
+<li><strong>Books.</strong> Stevens &amp; Rago, <em>Advanced Programming in the UNIX Environment</em> (the canonical reference for everything on this page); Kerrisk, <em>The Linux Programming Interface</em> (more encyclopaedic, Linux-specific).</li>
+<li><strong>Practice.</strong> Rebuild each of the five examples by hand without looking, then make them fail on purpose: kill the peer mid-write, fill a queue, map a zero-length object, send <code>SIGKILL</code> to the server. The debugging is where the knowledge sticks.</li>
+<li><strong>Then go wider.</strong> Threads and process-shared mutexes, <code>eventfd</code>, <code>io_uring</code>, and an RPC layer on top of sockets — each is a natural next step from here.</li>
+</ul>
+
+<p class="small" style="margin-top:2.5rem">Written as an independent study companion. All explanations and code are original; use them, break them, rewrite them.</p>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var saved = null;
+  try { saved = localStorage.getItem('ipc-theme'); } catch (e) {}
+  if (saved) root.dataset.theme = saved;
+
+  var nav = document.getElementById('nav');
+  document.getElementById('menu').addEventListener('click', function () {
+    nav.classList.toggle('open');
+  });
+  nav.addEventListener('click', function (e) {
+    if (e.target.tagName === 'A') nav.classList.remove('open');
+  });
+
+  /* copy buttons */
+  document.querySelectorAll('.code').forEach(function (block) {
+    var btn = block.querySelector('.copy');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var text = block.querySelector('pre').innerText;
+      var done = function () {
+        btn.textContent = 'copied';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = 'copy'; btn.classList.remove('done'); }, 1400);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, function(){});
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  /* reading progress */
+  var bar = document.getElementById('progress');
+  var onScroll = function () {
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  /* scrollspy */
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a[href^="#"]'));
+  var sections = links.map(function (a) {
+    return document.getElementById(a.getAttribute('href').slice(1));
+  }).filter(Boolean);
+  var setActive = function (id) {
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + id);
+    });
+  };
+  if ('IntersectionObserver' in window) {
+    var visible = new Map();
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { visible.set(en.target.id, en.isIntersecting); });
+      var first = sections.filter(function (s) { return visible.get(s.id); })[0];
+      if (first) setActive(first.id);
+    }, { rootMargin: '-10% 0px -70% 0px', threshold: 0 });
+    sections.forEach(function (s) { io.observe(s); });
+  }
+
+  /* keyboard: "/" focuses nothing fancy, but Escape closes the mobile nav */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') nav.classList.remove('open');
+  });
+})();
+</script>
+</body>
+</html>
